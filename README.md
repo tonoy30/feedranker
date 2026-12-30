@@ -47,6 +47,89 @@ Open the extension's settings (click the toolbar icon, then **Settings**):
 3. **AI connection.** Enter an API key. The base URL defaults to `https://openrouter.ai/api/v1` and the model to `openrouter/free`. Other base URLs must be https (or localhost); Chrome asks for access to the site when you save.
 4. Click **Save**, then **Test the AI** to check the connection.
 
+## Usage
+
+A walkthrough from a fresh install to a filtered feed.
+
+### 1. Describe what you want
+
+In **Settings → Interests for the AI**, write a few plain sentences. For example:
+
+```text
+I'm a software developer. I like programming deep dives, system design,
+and practical AI content that shows real code. Fine in moderation: tech news
+and tool reviews with real testing. I don't like clickbait, titles that hide
+the answer, reaction videos or drama.
+```
+
+The more specific you are, the better the scores. Click **Save**.
+
+### 2. Open your feed
+
+Go to the YouTube home page or **Subscriptions**. Every card gets a bubble in its top-left corner:
+
+```
+┌──────────────────────────┐  ┌──────────────────────────┐  ┌──────────────────────────┐
+│(~5)                      │  │(8.5)                     │  │(2.0)  · dimmed ·         │
+│                          │  │                          │  │                          │
+│        thumbnail         │  │        thumbnail         │  │        thumbnail         │
+└──────────────────────────┘  └──────────────────────────┘  └──────────────────────────┘
+ Rust ownership explained     BERT paper explained in       Why EVERYONE is quitting
+                              11 minutes                     this tool (shocking)
+ gray: keyword guess, AI      green: fits your interests    red: clickbait, dimmed
+ score on its way
+```
+
+1. A gray **`~5`** appears at once. That's the keyword guess.
+2. About a second later it turns into a colored AI score: **green** from 7, **amber** from 4, **red** below 4.
+3. **Hover** a score to see the reason, for example *"Clear deep dive on transformers, matches your AI interest."*
+4. Cards scored below your threshold (default 4) are **dimmed**. Hover one to see it normally.
+
+Scores are saved, so reloading the page shows them again without new AI requests.
+
+### 3. Check a video before you watch it
+
+Not sure a title tells the truth? **Click its bubble.**
+
+1. The bubble shows **`…`**, and a tab opens in the background for 10–20 seconds to read the transcript, then closes again.
+2. The bubble shows the result:
+   - **`✓ 7.8`**: the video delivers what the title promises.
+   - **`✗ 3.1`**: it doesn't, for example a misleading title.
+   - **`5.4`**: somewhere in between.
+3. Hover it for the details, for example:
+
+   ```text
+   Yes, it covers the full paper, with diagrams of masked language modeling.
+   Interest 8 · Delivers 9 · Substance 7
+   ```
+
+If a video has no transcript, the old score stays and the tooltip says why. Click again to retry.
+
+### 4. Tune your feed
+
+- **Trust a channel** you always want to see: add its name or `@handle` under **Settings → Channels → Always show**. Its cards show **`★`** and are never scored or dimmed.
+- **Hide a channel** completely: add it under **Always hide**.
+- **Hide instead of dim**: in **Settings → Low scores**, choose *Hidden*, or raise the threshold.
+
+### 5. Keep an eye on your budget
+
+Click the toolbar icon to open the popup:
+
+```
+┌────────────────────────────────┐
+│ Feed Ranker                    │
+│ ☑ Score my YouTube feed        │
+│ Today: 12 of 50 AI requests.   │
+│ Resets at midnight UTC.        │
+│ [ Rescore open YouTube tabs ]  │
+│ [ Settings ]                   │
+└────────────────────────────────┘
+```
+
+- On OpenRouter's free models you get 50 requests a day. Automatic scoring pauses when 10 are left, so you can still check transcripts.
+- If scoring stopped after an error, click **Rescore open YouTube tabs** to try again.
+- Untick the box to turn the extension off without uninstalling it.
+
 ## Development
 
 | Command | What it does |
