@@ -4,16 +4,18 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "esbuild src/content.ts \"public/*\" --bundle --loader:.json=copy --loader:.png=copy --entry-names=[name] --outdir=dist --target=chrome120",
+    "build": "esbuild src/content.ts src/options.ts \"public/*\" --bundle --loader:.json=copy --loader:.png=copy --loader:.html=copy --entry-names=[name] --outdir=dist --target=chrome120",
     "dev": "npm run build -- --watch",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "node --test src/__tests__/*.test.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "devDependencies": {
     "@types/chrome": "^0.3.10",
+    "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
   }

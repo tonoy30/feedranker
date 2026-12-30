@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Feed Ranker settings</title>
+    <style>
+      body { max-width: 480px; margin: 40px auto; font: 15px/1.5 system-ui; }
+      #topics label { display: flex; justify-content: space-between; margin: 6px 0; }
+      input { width: 100%; box-sizing: border-box; margin-bottom: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Your interests</h1>
+    <form id="form">
+      <div id="topics"></div>
+      <label>More likes (separate with commas)
+        <input name="moreLikes" placeholder="postgres, woodworking" />
+      </label>
+      <label>More dislikes (separate with commas)
+        <input name="moreDislikes" placeholder="prank, get rich" />
+      </label>
+      <button>Save</button>
+      <p id="status" role="status"></p>
+    </form>
+    <script src="options.js"></script>
+  </body>
+</html>
