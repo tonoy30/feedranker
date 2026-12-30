@@ -51,7 +51,7 @@ async function load(): Promise<void> {
   form.moreLikes.value = saved.moreLikes ?? "";
   form.moreDislikes.value = saved.moreDislikes ?? "";
   form.interests.value = saved.interests ?? "";
-  form.baseUrl.value = saved.baseUrl ?? DEFAULT_BASE_URL;
+  form.baseUrl.value = saved.baseUrl || DEFAULT_BASE_URL;
   form.apiKey.value = saved.apiKey ?? "";
   form.model.value = saved.model ?? "";
 }
@@ -103,14 +103,17 @@ testButton.addEventListener("click", async () => {
   testButton.disabled = true;
   status.textContent = "Asking the model…";
   const request: RateRequest = {
-    type: "rateTitle",
-    title: "You WON'T BELIEVE what Postgres can do",
+    type: "rateVideos",
+    videos: [{ id: "test", title: "You WON'T BELIEVE what Postgres can do" }],
   };
   try {
     const reply: RateReply = await chrome.runtime.sendMessage(request);
-    status.textContent = reply.ok
-      ? `${reply.rating.score}/10: ${reply.rating.reason}`
-      : reply.error;
+    const rating = reply.ok ? reply.ratings.test : undefined;
+    status.textContent = !reply.ok
+      ? reply.error
+      : rating
+        ? `${rating.score}/10: ${rating.reason}`
+        : "The model did not return a score.";
   } catch {
     status.textContent =
       "The background worker did not answer. Reload the extension.";
