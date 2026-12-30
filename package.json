@@ -10,8 +10,8 @@
     "test": "node --test src/__tests__/*.test.ts"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "tonoy30",
+  "license": "MIT",
   "type": "module",
   "devDependencies": {
     "@types/chrome": "^0.3.10",
