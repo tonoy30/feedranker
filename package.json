@@ -1,0 +1,20 @@
+{
+  "name": "feedranker",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "esbuild src/content.ts \"public/*\" --bundle --loader:.json=copy --loader:.png=copy --entry-names=[name] --outdir=dist --target=chrome120",
+    "dev": "npm run build -- --watch",
+    "typecheck": "tsc"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
