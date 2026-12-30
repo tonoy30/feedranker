@@ -1,5 +1,5 @@
-import type { Rating } from "./llm.ts";
-import type { RateReply } from "./messages.ts";
+import type { Rating, TranscriptRating } from "../shared/llm.ts";
+import type { RateReply, TranscriptReply } from "../shared/messages.ts";
 import type { Video } from "./youtube.ts";
 
 export const BATCH_SIZE = 20;
@@ -81,6 +81,79 @@ export function createRatings(
       waiting.clear();
       asked.clear();
       failed = false;
+    },
+  };
+}
+
+export type Check =
+  | { status: "waiting" | "checking" }
+  | { status: "done"; rating: TranscriptRating }
+  | { status: "failed"; error: string };
+
+/** Runs one transcript check at a time, in click order. */
+export function createChecks(
+  run: (video: Video) => Promise<TranscriptReply>,
+  onChange: () => void,
+) {
+  const checks = new Map<string, Check>();
+  const queue: Video[] = [];
+  let busy = false;
+  let generation = 0; // goes up on reset, so a late answer for old settings is dropped
+
+  async function next(): Promise<void> {
+    if (busy) {
+      return;
+    }
+    const video = queue.shift();
+    if (!video) {
+      return;
+    }
+    busy = true;
+    const sentFor = generation;
+    checks.set(video.id, { status: "checking" });
+    onChange();
+
+    let reply: TranscriptReply;
+    try {
+      reply = await run(video);
+    } catch (error) {
+      reply = {
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+    busy = false;
+
+    if (sentFor === generation) {
+      checks.set(
+        video.id,
+        reply.ok
+          ? { status: "done", rating: reply.rating }
+          : { status: "failed", error: reply.error }, // a click tries again
+      );
+      onChange();
+    }
+    next();
+  }
+
+  return {
+    get: (id: string): Check | undefined => checks.get(id),
+
+    want(video: Video): void {
+      const status = checks.get(video.id)?.status;
+      if (status && status !== "failed") {
+        return; // waiting, checking or done
+      }
+      checks.set(video.id, { status: "waiting" });
+      queue.push(video);
+      onChange();
+      next();
+    },
+
+    reset(): void {
+      generation++;
+      checks.clear();
+      queue.length = 0;
     },
   };
 }

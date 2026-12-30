@@ -1,8 +1,8 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { createRatings } from "../ratings.ts";
-import type { RateReply } from "../messages.ts";
-import type { Video } from "../youtube.ts";
+import { createChecks, createRatings } from "../content/ratings.ts";
+import type { RateReply, TranscriptReply } from "../shared/messages.ts";
+import type { Video } from "../content/youtube.ts";
 
 const videos = (count: number): Video[] =>
   Array.from({ length: count }, (_, i) => ({ id: `v${i}`, title: `t${i}` }));
@@ -62,4 +62,59 @@ test("ignores an answer that arrives after reset", async () => {
   await Promise.resolve();
   mock.timers.reset();
   assert.equal(ratings.get("a"), undefined);
+});
+
+const tick = () => new Promise((done) => setImmediate(done));
+const done: TranscriptReply = {
+  ok: true,
+  rating: { score: 7, reason: "", interest: 7, delivers: 7, substance: 7 },
+};
+
+test("checks run one at a time and ignore repeat clicks", async () => {
+  const started: string[] = [];
+  const answers: ((reply: TranscriptReply) => void)[] = [];
+  const checks = createChecks((video) => {
+    started.push(video.id);
+    return new Promise((answer) => answers.push(answer));
+  }, () => {});
+
+  checks.want({ id: "a", title: "a" });
+  checks.want({ id: "b", title: "b" });
+  checks.want({ id: "a", title: "a" });
+  assert.deepEqual(started, ["a"]);
+  assert.equal(checks.get("b")?.status, "waiting");
+
+  answers[0]!(done);
+  await tick();
+  assert.equal(checks.get("a")?.status, "done");
+  assert.deepEqual(started, ["a", "b"]);
+  checks.want({ id: "a", title: "a" });
+  assert.deepEqual(started, ["a", "b"]);
+});
+
+test("a failed check can be clicked again", async () => {
+  let calls = 0;
+  const checks = createChecks(async () => {
+    calls++;
+    throw new Error("No transcript found for this video.");
+  }, () => {});
+  checks.want({ id: "a", title: "a" });
+  await tick();
+  assert.deepEqual(checks.get("a"), {
+    status: "failed",
+    error: "No transcript found for this video.",
+  });
+  checks.want({ id: "a", title: "a" });
+  await tick();
+  assert.equal(calls, 2);
+});
+
+test("a check answered after reset is dropped", async () => {
+  let answer!: (reply: TranscriptReply) => void;
+  const checks = createChecks(() => new Promise((done) => (answer = done)), () => {});
+  checks.want({ id: "a", title: "a" });
+  checks.reset();
+  answer(done);
+  await tick();
+  assert.equal(checks.get("a"), undefined);
 });

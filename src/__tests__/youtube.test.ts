@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { videoId } from "../youtube.ts";
+import { videoId } from "../content/youtube.ts";
 
 test("reads the v param", () => {
   assert.equal(videoId("https://www.youtube.com/watch?v=abc123", false), "abc123");

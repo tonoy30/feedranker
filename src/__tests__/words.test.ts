@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildWordLists, splitWords } from "../words.ts";
-import { TOPICS } from "../topics.ts";
+import { buildWordLists, splitWords } from "../options/words.ts";
+import { TOPICS } from "../options/topics.ts";
 
 test("splitWords trims and drops empties", () => {
   assert.deepEqual(splitWords(" a, b ,,c ,"), ["a", "b", "c"]);

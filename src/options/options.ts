@@ -1,5 +1,5 @@
-import type { RateReply, RateRequest } from "./messages.ts";
-import { DEFAULT_BASE_URL } from "./llm.ts";
+import type { RateReply, RateRequest } from "../shared/messages.ts";
+import { DEFAULT_BASE_URL } from "../shared/llm.ts";
 import { TOPICS, type Choice } from "./topics.ts";
 import { buildWordLists } from "./words.ts";
 

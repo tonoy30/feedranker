@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { localScore } from "../score.ts";
+import { localScore } from "../content/score.ts";
 
 test("neutral title scores 5", () => {
   assert.equal(localScore("Random vlog", ["python"], ["drama"]), 5);

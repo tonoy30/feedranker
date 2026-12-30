@@ -1,7 +1,6 @@
-export type Video = {
-  id: string;
-  title: string;
-};
+import type { Video } from "../shared/llm.ts";
+
+export type { Video };
 
 export const CARDS = [
   "ytd-rich-item-renderer", // home and subscriptions
