@@ -8,7 +8,7 @@ const WAIT_MS = 1000; // gather cards for a while, so a request carries many tit
 /** Collects videos into batches, sends one batch at a time, and stops after a failure. */
 export function createRatings(
   send: (videos: Video[]) => Promise<RateReply>,
-  onRated: () => void,
+  onRated: (checks: Record<string, TranscriptRating>) => void,
 ) {
   const ratings = new Map<string, Rating>();
   const waiting = new Map<string, Video>();
@@ -48,7 +48,12 @@ export function createRatings(
       for (const [id, rating] of Object.entries(reply.ratings)) {
         ratings.set(id, rating);
       }
-      onRated();
+      onRated(reply.checks);
+      if (reply.stopped) {
+        failed = true; // the daily budget: stop until the page reloads or the settings change
+        console.warn(`Feed Ranker: ${reply.stopped}`);
+        return;
+      }
     }
     schedule();
   }
@@ -138,6 +143,14 @@ export function createChecks(
 
   return {
     get: (id: string): Check | undefined => checks.get(id),
+
+    /** A check saved earlier. Ignored while that video is waiting or being checked. */
+    remember(id: string, rating: TranscriptRating): void {
+      const status = checks.get(id)?.status;
+      if (status !== "waiting" && status !== "checking") {
+        checks.set(id, { status: "done", rating });
+      }
+    },
 
     want(video: Video): void {
       const status = checks.get(video.id)?.status;

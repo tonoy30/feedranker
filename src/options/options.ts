@@ -1,5 +1,7 @@
 import type { RateReply, RateRequest } from "../shared/messages.ts";
 import { DEFAULT_BASE_URL } from "../shared/llm.ts";
+import { DEFAULT_DAILY_LIMIT, usageText, type Usage } from "../shared/cache.ts";
+import { parseChannels } from "../content/filter.ts";
 import { TOPICS, type Choice } from "./topics.ts";
 import { buildWordLists } from "./words.ts";
 
@@ -7,6 +9,15 @@ const form = document.querySelector<HTMLFormElement>("#form")!;
 const topicList = document.querySelector<HTMLElement>("#topics")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 const testButton = document.querySelector<HTMLButtonElement>("#test")!;
+const usageLine = document.querySelector<HTMLElement>("#usage")!;
+
+async function showUsage(): Promise<void> {
+  const { usage, dailyLimit } = await chrome.storage.local.get<{
+    usage?: Usage;
+    dailyLimit?: number;
+  }>(["usage", "dailyLimit"]);
+  usageLine.textContent = usageText(usage, dailyLimit || DEFAULT_DAILY_LIMIT);
+}
 
 function addTopic(name: string, saved: Choice): void {
   const label = document.createElement("label");
@@ -43,6 +54,11 @@ async function load(): Promise<void> {
     "baseUrl",
     "apiKey",
     "model",
+    "dailyLimit",
+    "lowScore",
+    "lowAction",
+    "trustedChannels",
+    "hiddenChannels",
   ]);
   const choices = (saved.choices ?? {}) as Record<string, Choice>;
   for (const name of Object.keys(TOPICS)) {
@@ -54,7 +70,16 @@ async function load(): Promise<void> {
   form.baseUrl.value = saved.baseUrl || DEFAULT_BASE_URL;
   form.apiKey.value = saved.apiKey ?? "";
   form.model.value = saved.model ?? "";
+  form.dailyLimit.value = saved.dailyLimit || DEFAULT_DAILY_LIMIT;
+  form.lowScore.value = saved.lowScore ?? 4;
+  form.lowAction.value = saved.lowAction ?? "dim";
+  form.trustedChannels.value = ((saved.trustedChannels ?? []) as string[]).join("\n");
+  form.hiddenChannels.value = ((saved.hiddenChannels ?? []) as string[]).join("\n");
+  await showUsage();
 }
+
+const numberOr = (text: string, fallback: number) =>
+  text.trim() && Number.isFinite(Number(text)) ? Number(text) : fallback;
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -94,6 +119,11 @@ form.addEventListener("submit", async (event) => {
     baseUrl,
     apiKey: form.apiKey.value.trim(),
     model: form.model.value.trim(),
+    dailyLimit: Math.max(1, Math.round(numberOr(form.dailyLimit.value, DEFAULT_DAILY_LIMIT))),
+    lowScore: Math.max(0, Math.min(10, numberOr(form.lowScore.value, 4))),
+    lowAction: form.lowAction.value,
+    trustedChannels: parseChannels(form.trustedChannels.value),
+    hiddenChannels: parseChannels(form.hiddenChannels.value),
   });
   status.textContent = "Saved.";
 });
@@ -105,6 +135,7 @@ testButton.addEventListener("click", async () => {
   const request: RateRequest = {
     type: "rateVideos",
     videos: [{ id: "test", title: "You WON'T BELIEVE what Postgres can do" }],
+    test: true,
   };
   try {
     const reply: RateReply = await chrome.runtime.sendMessage(request);
@@ -119,6 +150,12 @@ testButton.addEventListener("click", async () => {
       "The background worker did not answer. Reload the extension.";
   }
   testButton.disabled = false;
+});
+
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.usage || changes.dailyLimit) {
+    showUsage();
+  }
 });
 
 load();

@@ -14,12 +14,15 @@ function scoreColor(score: number): string {
 
 type View = { text: string; color: string; tip: string };
 
-// A transcript check wins over the title-only score, which wins over the local guess.
-function badgeView(
-  localScore: () => number,
-  rating?: Rating,
-  check?: Check,
-): View {
+export type BadgeState = {
+  localScore: () => number; // only called when the bubble is redrawn
+  rating?: Rating;
+  check?: Check;
+  trusted?: boolean;
+};
+
+// A transcript check wins over a trusted channel, then the title-only score, then the local guess.
+function badgeView({ localScore, rating, check, trusted }: BadgeState): View {
   if (check?.status === "waiting" || check?.status === "checking") {
     return {
       text: "…",
@@ -44,6 +47,13 @@ function badgeView(
     check?.status === "failed"
       ? `Transcript check failed: ${check.error}\n`
       : "";
+  if (trusted) {
+    return {
+      text: "★",
+      color: scoreColor(10),
+      tip: `Trusted channel, not scored.\n${failed}${CLICK_TIP}`,
+    };
+  }
   if (rating) {
     return {
       text: String(rating.score),
@@ -61,12 +71,11 @@ function badgeView(
 export function drawBadge(
   card: HTMLElement,
   videoId: string,
-  localScore: () => number,
-  rating?: Rating,
-  check?: Check,
+  state: BadgeState,
 ): void {
   let badge = card.querySelector<HTMLElement>(`.${BADGE}`);
-  const shown = `${rating?.score ?? "local"} ${JSON.stringify(check ?? null)}`;
+  const { rating, check, trusted } = state;
+  const shown = `${trusted ? "trusted" : (rating?.score ?? "local")} ${JSON.stringify(check ?? null)}`;
 
   // Skip unchanged bubbles, so our own edits don't keep the MutationObserver busy.
   if (badge?.dataset.videoId === videoId && badge.dataset.shown === shown) {
@@ -99,7 +108,7 @@ export function drawBadge(
   badge.dataset.videoId = videoId;
   badge.dataset.shown = shown;
 
-  const view = badgeView(localScore, rating, check);
+  const view = badgeView(state);
   badge.textContent = view.text;
   badge.title = view.tip;
   badge.style.background = view.color;

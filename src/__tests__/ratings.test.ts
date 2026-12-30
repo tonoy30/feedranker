@@ -10,6 +10,7 @@ const videos = (count: number): Video[] =>
 const okFor = (batch: Video[]): RateReply => ({
   ok: true,
   ratings: Object.fromEntries(batch.map((v) => [v.id, { score: 5, reason: "" }])),
+  checks: {},
 });
 
 test("batches up to 20, one request at a time, each video once", async () => {
@@ -117,4 +118,33 @@ test("a check answered after reset is dropped", async () => {
   answer(done);
   await tick();
   assert.equal(checks.get("a"), undefined);
+});
+
+test("keeps saved scores but stops when the budget runs out", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  mock.method(console, "warn", () => {});
+  let calls = 0;
+  const ratings = createRatings(async () => {
+    calls++;
+    return { ...okFor([{ id: "a", title: "a" }]), stopped: "Automatic scoring paused" };
+  }, () => {});
+  ratings.want({ id: "a", title: "a" });
+  ratings.want({ id: "b", title: "b" });
+  mock.timers.tick(1000);
+  await Promise.resolve();
+  ratings.want({ id: "c", title: "c" });
+  mock.timers.tick(1000);
+  mock.timers.reset();
+  assert.equal(ratings.get("a")?.score, 5);
+  assert.equal(calls, 1);
+});
+
+test("remember() restores a saved check but not over a running one", () => {
+  const checks = createChecks(() => new Promise(() => {}), () => {});
+  const rating = { score: 7, reason: "", interest: 7, delivers: 7, substance: 7 };
+  checks.remember("a", rating);
+  assert.equal(checks.get("a")?.status, "done");
+  checks.want({ id: "b", title: "b" });
+  checks.remember("b", rating);
+  assert.equal(checks.get("b")?.status, "checking");
 });

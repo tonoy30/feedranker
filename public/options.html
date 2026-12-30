@@ -2,51 +2,254 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Feed Ranker settings</title>
     <style>
-      :root { color-scheme: light dark; }
-      body { max-width: 480px; margin: 40px auto; padding: 0 16px; font: 15px/1.5 system-ui; }
-      h2 { margin: 32px 0 8px; font-size: 18px; }
-      label { display: block; margin-bottom: 14px; }
-      #topics label { display: flex; justify-content: space-between; margin: 6px 0; }
-      #topics { margin-bottom: 20px; }
-      input, textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px 8px; font: inherit; }
-      button { padding: 6px 16px; font: inherit; cursor: pointer; }
-      small { opacity: 0.7; }
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f4f5;
+        --card: #ffffff;
+        --text: #18181b;
+        --muted: #63636b;
+        --border: #dcdce0;
+        --field: #ffffff;
+        --accent: #c30027;
+        --accent-text: #ffffff;
+        --focus: #c3002740;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111113;
+          --card: #1c1c1f;
+          --text: #ececee;
+          --muted: #a0a0a8;
+          --border: #34343a;
+          --field: #141416;
+          --accent: #ff4d6a;
+          --accent-text: #1a0006;
+          --focus: #ff4d6a40;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.5 system-ui, sans-serif;
+      }
+      main { max-width: 640px; margin: 0 auto; padding: 32px 16px 96px; }
+
+      header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+      header img { width: 40px; height: 40px; }
+      h1 { margin: 0; font-size: 22px; }
+      header p { margin: 0; color: var(--muted); font-size: 14px; }
+
+      section {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+      h2 { margin: 0 0 4px; font-size: 16px; }
+      .intro { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+
+      .field { display: block; margin-top: 16px; font-weight: 600; font-size: 14px; }
+      .intro + .field { margin-top: 0; }
+      .hint { display: block; margin-top: 4px; color: var(--muted); font-weight: 400; font-size: 13px; }
+
+      input, textarea, select {
+        display: block;
+        width: 100%;
+        margin-top: 6px;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--field);
+        color: var(--text);
+        font: inherit;
+        font-weight: 400;
+      }
+      textarea { resize: vertical; }
+      /* Own arrow instead of the native one, which ignores padding and hugs the edge */
+      select {
+        appearance: none;
+        padding-right: 34px;
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+          linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+        background-position:
+          calc(100% - 18px) 50%,
+          calc(100% - 13px) 50%;
+        background-size: 5px 5px;
+        background-repeat: no-repeat;
+        cursor: pointer;
+      }
+      input:focus, textarea:focus, select:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--focus);
+      }
+
+      /* Filled in by options.ts: one label per topic, the name then a select */
+      #topics {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 8px 16px;
+        margin-bottom: 4px;
+      }
+      #topics label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--border);
+        font-size: 14px;
+      }
+      #topics select { width: auto; margin: 0; padding: 4px 30px 4px 10px; }
+
+      .row { display: flex; gap: 12px; flex-wrap: wrap; }
+      .row > .field { flex: 1 1 200px; margin-top: 0; }
+      .row + .hint { margin-top: 8px; }
+
+      .usage {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: var(--bg);
+        color: var(--text);
+        font-weight: 500;
+        font-size: 13px;
+      }
+      .usage:empty { display: none; }
+
+      .actions {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: var(--card);
+        border-top: 1px solid var(--border);
+      }
+      .actions div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 12px 16px;
+      }
+      button {
+        padding: 8px 18px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--text);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button[type="submit"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+      button:disabled { opacity: 0.6; cursor: default; }
+      button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
+      #status { margin: 0; color: var(--muted); font-size: 14px; }
     </style>
   </head>
   <body>
-    <h1>Feed Ranker</h1>
-    <form id="form">
-      <h2>Your interests</h2>
-      <div id="topics"></div>
-      <label>More likes (separate with commas)
-        <input name="moreLikes" placeholder="postgres, woodworking" />
-      </label>
-      <label>More dislikes (separate with commas)
-        <input name="moreDislikes" placeholder="prank, get rich" />
-      </label>
-      <label>Describe your interests for the AI
-        <textarea name="interests" rows="5" placeholder="I like deep dives on databases. I dislike reaction videos."></textarea>
-      </label>
+    <main>
+      <header>
+        <img src="icon48.png" alt="" />
+        <div>
+          <h1>Feed Ranker</h1>
+          <p>Scores your YouTube feed against your interests.</p>
+        </div>
+      </header>
 
-      <h2>AI connection</h2>
-      <label>Base URL
-        <input name="baseUrl" type="url" placeholder="https://openrouter.ai/api/v1" />
-        <small>Any OpenAI-compatible API. Leave out /chat/completions.</small>
-      </label>
-      <label>API key
-        <input name="apiKey" type="password" autocomplete="off" />
-        <small>Sent only to the base URL above.</small>
-      </label>
-      <label>Model
-        <input name="model" placeholder="openrouter/free" />
-      </label>
+      <form id="form">
+        <section>
+          <h2>Topics and keywords</h2>
+          <p class="intro">Used for the instant gray guess on every card.</p>
+          <div id="topics"></div>
+          <label class="field">More likes
+            <span class="hint">Separate with commas.</span>
+            <input name="moreLikes" placeholder="postgres, woodworking" />
+          </label>
+          <label class="field">More dislikes
+            <span class="hint">Separate with commas.</span>
+            <input name="moreDislikes" placeholder="prank, get rich" />
+          </label>
+        </section>
 
-      <button>Save</button>
-      <button type="button" id="test">Test the AI</button>
-      <p id="status" role="status"></p>
-    </form>
+        <section>
+          <h2>Interests for the AI</h2>
+          <p class="intro">The AI scores titles and transcripts against this description.</p>
+          <label class="field">Describe what you want to watch, and what you don't
+            <textarea name="interests" rows="6" placeholder="I like deep dives on databases. I dislike reaction videos."></textarea>
+          </label>
+        </section>
+
+        <section>
+          <h2>Low scores</h2>
+          <p class="intro">Only AI scores count, not the gray keyword guess.</p>
+          <div class="row">
+            <label class="field">Cards scored below
+              <input name="lowScore" type="number" min="0" max="10" step="0.5" />
+            </label>
+            <label class="field">should be
+              <select name="lowAction">
+                <option value="dim">Dimmed (shown again on hover)</option>
+                <option value="hide">Hidden</option>
+                <option value="off">Left alone</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section>
+          <h2>Channels</h2>
+          <p class="intro">One per line: a channel name or an @handle.</p>
+          <label class="field">Always show
+            <span class="hint">Never scored or dimmed, so they cost no AI requests.</span>
+            <textarea name="trustedChannels" rows="3" placeholder="@fireship"></textarea>
+          </label>
+          <label class="field">Always hide
+            <textarea name="hiddenChannels" rows="3" placeholder="Some Drama Channel"></textarea>
+          </label>
+        </section>
+
+        <section>
+          <h2>AI connection</h2>
+          <p class="intro">Any OpenAI-compatible API.</p>
+          <label class="field">Base URL
+            <span class="hint">Leave out /chat/completions.</span>
+            <input name="baseUrl" type="url" placeholder="https://openrouter.ai/api/v1" />
+          </label>
+          <label class="field">API key
+            <span class="hint">Sent only to the base URL above.</span>
+            <input name="apiKey" type="password" autocomplete="off" />
+          </label>
+          <label class="field">Model
+            <input name="model" placeholder="openrouter/free" />
+          </label>
+          <label class="field">AI requests per day
+            <span class="hint">Automatic scoring stops when 10 are left, so you can still check transcripts.</span>
+            <input name="dailyLimit" type="number" min="1" step="1" placeholder="50" />
+            <span class="usage" id="usage"></span>
+          </label>
+        </section>
+
+        <div class="actions">
+          <div>
+            <button type="submit">Save</button>
+            <button type="button" id="test">Test the AI</button>
+            <p id="status" role="status"></p>
+          </div>
+        </div>
+      </form>
+    </main>
     <script src="options.js"></script>
   </body>
 </html>

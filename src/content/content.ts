@@ -4,30 +4,31 @@ import type {
   RateRequest,
   ReaderJob,
   ReaderJobRequest,
+  SettingsChanged,
+  SettingsRequest,
   TranscriptRead,
   TranscriptReply,
   TranscriptRequest,
 } from "../shared/messages.ts";
+import {
+  CONTENT_DEFAULTS,
+  RESCORE_KEYS,
+  RETRY_KEY,
+  type ContentSettings,
+} from "../shared/settings.ts";
+import { cardLook, channelRule } from "./filter.ts";
 import { createChecks, createRatings } from "./ratings.ts";
 import { localScore } from "./score.ts";
 import { readTranscript, shorten } from "./transcript.ts";
-import { CARDS, readVideo, type Video } from "./youtube.ts";
+import { CARDS, readChannel, readVideo, type Video } from "./youtube.ts";
 
-type Settings = {
-  likes: string[];
-  dislikes: string[];
-};
 
 const AI_PAGES = ["/", "/feed/subscriptions"];
 const AHEAD_PX = 1000; // also rate cards this far below the screen
-// Changing any of these clears the AI scores. Only key names are checked, never values.
-const RESCORE_KEYS = ["likes", "dislikes", "interests", "baseUrl", "apiKey", "model"];
-const RECHECK_KEYS = ["interests", "baseUrl", "apiKey", "model"];
+const DIM = "ranker-dim";
+const HIDE = "ranker-hide";
 
-let settings: Settings = {
-  likes: [],
-  dislikes: [],
-};
+let settings: ContentSettings = { ...CONTENT_DEFAULTS };
 
 const ratings = createRatings(
   (videos) =>
@@ -35,7 +36,12 @@ const ratings = createRatings(
       type: "rateVideos",
       videos,
     }),
-  queueScan,
+  (saved) => {
+    for (const [id, rating] of Object.entries(saved)) {
+      checks.remember(id, rating);
+    }
+    queueScan();
+  },
 );
 
 // Only on click: each check costs one AI request and takes 10-15 seconds.
@@ -54,11 +60,24 @@ const checks = createChecks(async (video) => {
   return reply;
 }, queueScan);
 
+// Content scripts may not use storage (see background.ts), so the background sends the safe fields.
 async function loadSettings(): Promise<void> {
-  settings = await chrome.storage.local.get<Settings>({
-    likes: [],
-    dislikes: [],
-  });
+  const saved = await chrome.runtime
+    .sendMessage<SettingsRequest, ContentSettings>({ type: "getSettings" })
+    .catch(() => undefined);
+  settings = { ...CONTENT_DEFAULTS, ...saved };
+}
+
+function setLook(card: HTMLElement, look: "" | "dim" | "hide"): void {
+  card.classList.toggle(DIM, look === "dim");
+  card.classList.toggle(HIDE, look === "hide");
+}
+
+function clearAll(): void {
+  document.querySelectorAll(`.${BADGE}`).forEach((badge) => badge.remove());
+  document
+    .querySelectorAll<HTMLElement>(`.${DIM}, .${HIDE}`)
+    .forEach((card) => setLook(card, ""));
 }
 
 function nearScreen(card: HTMLElement): boolean {
@@ -67,30 +86,41 @@ function nearScreen(card: HTMLElement): boolean {
 }
 
 function scan(): void {
+  if (!settings.enabled) {
+    clearAll();
+    return;
+  }
   const useAi = AI_PAGES.includes(location.pathname);
-  const found: [HTMLElement, Video | null][] = [];
+  const found: [HTMLElement, Video | null, ReturnType<typeof channelRule>][] = [];
 
   // Read every position first, then draw, so the browser lays out the page once.
   for (const card of document.querySelectorAll<HTMLElement>(CARDS)) {
     const video = readVideo(card);
-    if (video && useAi && nearScreen(card)) {
-      ratings.want(video);
+    const rule = video
+      ? channelRule(readChannel(card), settings.trustedChannels, settings.hiddenChannels)
+      : null;
+    if (video && !rule && useAi && nearScreen(card)) {
+      ratings.want(video); // trusted and hidden channels cost no requests
     }
-    found.push([card, video]);
+    found.push([card, video, rule]);
   }
 
-  for (const [card, video] of found) {
-    if (video) {
-      drawBadge(
-        card,
-        video.id,
-        () => localScore(video.title, settings.likes, settings.dislikes),
-        useAi ? ratings.get(video.id) : undefined,
-        checks.get(video.id),
-      );
-    } else {
+  for (const [card, video, rule] of found) {
+    if (!video) {
       card.querySelector(`.${BADGE}`)?.remove();
+      setLook(card, "");
+      continue;
     }
+    const rating = useAi ? ratings.get(video.id) : undefined;
+    const check = checks.get(video.id);
+    drawBadge(card, video.id, {
+      localScore: () => localScore(video.title, settings.likes, settings.dislikes),
+      rating,
+      check,
+      trusted: rule === "trusted",
+    });
+    const score = check?.status === "done" ? check.rating.score : rating?.score;
+    setLook(card, cardLook(rule, score, settings.lowAction, settings.lowScore));
   }
 }
 
@@ -109,6 +139,13 @@ function queueScan(): void {
 
 async function start(): Promise<void> {
   await loadSettings();
+  const style = document.createElement("style");
+  style.textContent = `
+    .${DIM} { opacity: 0.35; transition: opacity 0.2s; }
+    .${DIM}:hover { opacity: 1; }
+    .${HIDE} { display: none !important; }
+  `;
+  document.head.append(style);
   scan();
   new MutationObserver(queueScan).observe(document.body, {
     childList: true,
@@ -165,17 +202,21 @@ async function readAsReader(): Promise<boolean> {
   return true;
 }
 
-chrome.storage.onChanged.addListener(async (changes) => {
-  if (!RESCORE_KEYS.some((key) => key in changes)) {
-    return;
+// The background passes on setting changes: key names only, plus the fields this tab may see.
+chrome.runtime.onMessage.addListener((message: SettingsChanged, sender) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== "settingsChanged") {
+    return false;
   }
-  await loadSettings();
-  ratings.reset();
-  if (RECHECK_KEYS.some((key) => key in changes)) {
+  settings = { ...CONTENT_DEFAULTS, ...message.settings };
+  if (message.keys.some((key) => RESCORE_KEYS.includes(key))) {
+    ratings.reset();
     checks.reset();
+  } else if (message.keys.includes(RETRY_KEY)) {
+    ratings.reset(); // asks again; the background answers from its cache where it can
   }
-  document.querySelectorAll(`.${BADGE}`).forEach((badge) => badge.remove());
+  clearAll();
   scan();
+  return false;
 });
 
 readAsReader().then((isReader) => {

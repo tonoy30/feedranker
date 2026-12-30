@@ -36,3 +36,26 @@ export function readVideo(card: HTMLElement): Video | null {
 
   return id && title ? { id, title } : null;
 }
+
+export type Channel = {
+  handle: string; // "@fireship", lowercased; "" if the card has no handle link
+  name: string; // "fireship", lowercased
+};
+
+// shortcut: YouTube's channel markup differs by card type; update these selectors if names go missing.
+export function readChannel(card: HTMLElement): Channel | null {
+  const links = [
+    ...card.querySelectorAll<HTMLAnchorElement>(
+      'a[href^="/@"], a[href^="/channel/"]',
+    ),
+  ];
+  const href = links.map((link) => link.getAttribute("href") ?? "").find((h) => h.startsWith("/@"));
+  const handle = href ? decodeURIComponent(href.slice(1).split(/[/?#]/)[0]!) : "";
+  const name =
+    links.map((link) => link.textContent?.trim() ?? "").find(Boolean) ??
+    card.querySelector("ytd-channel-name #text")?.textContent?.trim() ??
+    "";
+  return handle || name
+    ? { handle: handle.toLowerCase(), name: name.toLowerCase() }
+    : null;
+}
