@@ -4,14 +4,21 @@
     <meta charset="utf-8" />
     <title>Feed Ranker settings</title>
     <style>
-      body { max-width: 480px; margin: 40px auto; font: 15px/1.5 system-ui; }
+      :root { color-scheme: light dark; }
+      body { max-width: 480px; margin: 40px auto; padding: 0 16px; font: 15px/1.5 system-ui; }
+      h2 { margin: 32px 0 8px; font-size: 18px; }
+      label { display: block; margin-bottom: 14px; }
       #topics label { display: flex; justify-content: space-between; margin: 6px 0; }
-      input { width: 100%; box-sizing: border-box; margin-bottom: 12px; }
+      #topics { margin-bottom: 20px; }
+      input, textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px 8px; font: inherit; }
+      button { padding: 6px 16px; font: inherit; cursor: pointer; }
+      small { opacity: 0.7; }
     </style>
   </head>
   <body>
-    <h1>Your interests</h1>
+    <h1>Feed Ranker</h1>
     <form id="form">
+      <h2>Your interests</h2>
       <div id="topics"></div>
       <label>More likes (separate with commas)
         <input name="moreLikes" placeholder="postgres, woodworking" />
@@ -19,7 +26,25 @@
       <label>More dislikes (separate with commas)
         <input name="moreDislikes" placeholder="prank, get rich" />
       </label>
+      <label>Describe your interests for the AI
+        <textarea name="interests" rows="5" placeholder="I like deep dives on databases. I dislike reaction videos."></textarea>
+      </label>
+
+      <h2>AI connection</h2>
+      <label>Base URL
+        <input name="baseUrl" type="url" placeholder="https://openrouter.ai/api/v1" />
+        <small>Any OpenAI-compatible API. Leave out /chat/completions.</small>
+      </label>
+      <label>API key
+        <input name="apiKey" type="password" autocomplete="off" />
+        <small>Sent only to the base URL above.</small>
+      </label>
+      <label>Model
+        <input name="model" placeholder="openrouter/free" />
+      </label>
+
       <button>Save</button>
+      <button type="button" id="test">Test the AI</button>
       <p id="status" role="status"></p>
     </form>
     <script src="options.js"></script>
